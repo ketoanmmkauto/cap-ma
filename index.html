@@ -13,7 +13,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'Be Vietna
 header{background:var(--ink);color:#F7F6F2;padding:18px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
 header h1{font-size:20px;margin:0}
 header small{color:#C9D3E3}
-main{max-width:1500px;margin:0 auto;padding:20px 16px 80px}
+main{max-width:1720px;margin:0 auto;padding:20px 16px 80px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
 .panel h2{font-size:17px;margin:0 0 12px;display:flex;gap:10px;align-items:center}
 .step{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:14px;align-items:center;justify-content:center}
@@ -50,9 +50,11 @@ td input,td select{font:inherit;width:100%;padding:5px 7px;border:1px solid var(
 .code{font-weight:700;white-space:nowrap}
 .src{font-size:12px;color:var(--soft);margin-top:3px}
 .badge{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 7px;border-radius:10px;margin-top:4px}
-.badge.warn{background:var(--warnbg);color:var(--warn);white-space:normal}
+.badge.warn{background:var(--warnbg);color:var(--warn);white-space:normal;display:block;width:fit-content}
 .badge.ok{background:var(--okbg);color:var(--ok)}
 .badge.sug{background:#EEF2F7;color:#334155}
+.badge.sim{background:#FEF3C7;color:#92400E;display:block;width:fit-content}
+details.like summary::-webkit-details-marker{display:none}details.like{margin-top:4px}
 .x{border:0;background:none;color:var(--soft);font-size:18px;padding:2px 6px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:9}
 details summary{cursor:pointer;font-weight:600}
@@ -122,7 +124,7 @@ details summary{cursor:pointer;font-weight:600}
     <button id="btnClear">Xóa danh sách</button>
   </div>
   <div class="tblwrap"><table>
-    <thead><tr><th style="width:34px">#</th><th style="width:340px">Tên trên hóa đơn (chuẩn hóa)</th><th style="width:200px">Loại</th><th style="width:210px">Ngành</th><th style="width:110px">Mã cấp</th><th style="width:80px">ĐVT</th><th style="width:110px">Giá bán</th><th style="width:70px">Thuế %</th><th style="width:110px">Thương hiệu</th><th style="width:230px">Kiểm tra</th><th style="width:34px"></th></tr></thead>
+    <thead><tr><th style="width:34px">#</th><th style="width:290px">Tên trên hóa đơn (chuẩn hóa)</th><th style="width:200px">Loại</th><th style="width:200px">Ngành</th><th style="width:110px">Mã cấp</th><th style="width:80px">ĐVT</th><th style="width:110px">Giá bán</th><th style="width:70px">Thuế %</th><th style="width:110px">Thương hiệu</th><th style="width:290px">Kiểm tra</th><th style="width:34px"></th></tr></thead>
     <tbody id="tb"></tbody>
   </table></div>
 </div>
@@ -160,7 +162,7 @@ let catalog=[];let catFile='';   // {code,name,group,unit,brand}
 let groups={...DEFAULT_GROUPS};
 let tplBook=null, tplName='';
 let rows=[];      // dòng đang xử lý
-let idf={}, vecs=[];
+let idf={}, vecs=[], exactMap={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
@@ -171,16 +173,23 @@ function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return 
 function strip(s){return String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/Đ/g,'D')}
 function tokens(s){return strip(s).replace(/[^A-Z0-9.]+/g,' ').split(' ').map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w.length>1||/\d/.test(w))}
 function cleanName(s){let n=String(s||'').toUpperCase().trim();for(const [a,b] of FIX)n=n.replace(a,b);return n.replace(/\s*([,/])\s*/g,'$1 ').trim().replace(/[ ,.\-]+$/,'')}
+function nkey(x){return tokens(String(x).replace(/^\s*(DỊCH VỤ|DICH VU)\s+/i,'')).join(' ')}
 function buildIndex(){
+  exactMap={};catalog.forEach(c=>{exactMap[nkey(c.name)]=c});
   const df={};vecs=catalog.map(c=>{const t=[...new Set(tokens(c.name))];t.forEach(w=>df[w]=(df[w]||0)+1);return t});
   const N=catalog.length||1;idf={};for(const w in df)idf[w]=Math.log(1+N/df[w]);
   vecs=vecs.map((t,ix)=>{const head=new Set(tokens(catalog[ix].name).slice(0,2));const v={};let n=0;t.forEach(w=>{const x=idf[w]*(head.has(w)?2.5:1);v[w]=x;n+=x*x});return {v,n:Math.sqrt(n)||1}});
 }
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+function variants(w){const out=[w];if(w.length<4||/\d/.test(w))return out;const lim=w.length>=7?2:1;for(const v in idf){if(v!==w&&v.length>=4&&!/\d/.test(v)&&Math.abs(v.length-w.length)<=lim&&lev(w,v)<=lim)out.push(v)}return out}
 function similar(name,k=5){
-  const t=[...new Set(tokens(name))];if(!t.length||!catalog.length)return[];
-  const head=new Set(tokens(name).slice(0,2));const q={};let qn=0;t.forEach(w=>{const x=(idf[w]||Math.log(1+catalog.length))*(head.has(w)?2.5:1);q[w]=x;qn+=x*x});qn=Math.sqrt(qn)||1;
-  const out=[];vecs.forEach((d,i)=>{let s=0;for(const w in q)if(d.v[w])s+=q[w]*d.v[w];if(s>0)out.push([s/(qn*d.n),i])});
-  return out.sort((a,b)=>b[0]-a[0]).slice(0,k).map(([s,i])=>({score:s,item:catalog[i]}));
+  const toks=[...new Set(tokens(name))];if(!toks.length||!catalog.length)return[];
+  const head=new Set(tokens(name).slice(0,2));const terms=toks.map(t=>({vs:variants(t),w:(idf[t]||Math.log(1+catalog.length))*(head.has(t)?2.5:1)}));
+  let qn=0,qsum=0;terms.forEach(t=>{qn+=t.w*t.w;qsum+=t.w});qn=Math.sqrt(qn)||1;
+  const out=[];vecs.forEach((d,i)=>{let s=0,c=0;for(const t of terms){const hit=t.vs.find(v=>d.v[v]);if(hit){s+=t.w*d.v[hit];c+=t.w}}if(s>0)out.push({score:s/(qn*d.n),cover:c/qsum,item:catalog[i]})});
+  out.forEach(o=>o.rank=Math.max(o.score,0.85*o.cover));
+  return out.sort((a,b)=>b.rank-a.rank).slice(0,k);
 }
 function suggest(name){
   const n=cleanName(name);let loai=null,group=null,why='';
@@ -194,9 +203,10 @@ function suggest(name){
   if(!group&&isDV)loai='DV';
   if(!group){for(const [l,g,rx] of KW){if(rx.test(n)){loai=l;group=g?l+'-'+g:null;why='Theo từ khóa';break}}}
   if(loai==='DV'&&!group){const m=n.match(/DÁN|FILM|PPF/)?'PHIM':n.match(/RỬA|VỆ SINH|ĐÁNH BÓNG|CERAMIC/)?'CS':n.match(/CÁCH ÂM/)?'CA':n.match(/BỌC|GHẾ|NỘI THẤT/)?'NT':n.match(/NHỚT|NẠP GA|SỬA|BẢO DƯỠNG|SƠN/)?'BD':'LD';group='DV-'+m}
-  const dup=sims.find(s=>s.score>=0.82);
+  const ex=exactMap[nkey(n)];let dup=ex?{score:1,item:ex}:sims.find(s=>s.score>=0.8||(s.cover>=0.99&&s.score>=0.7));
+  const like=sims.filter(s=>(!dup||s.item.code!==dup.item.code)&&(s.cover>=0.6||s.score>=0.45)).slice(0,3).map(s=>({code:s.item.code,name:s.item.name}));
   let brand='';for(const b of BRANDS){const re=new RegExp('(^|[^A-Z0-9])'+strip(b).replace(/[-]/g,'\\-')+'($|[^A-Z0-9])');if(re.test(strip(n))){brand=b.toUpperCase();break}}
-  return {name:n,loai,group,why,dup:dup?{code:dup.item.code,name:dup.item.name,score:dup.score}:null,brand};
+  return {name:n,loai,group,why,dup:dup?{code:dup.item.code,name:dup.item.name,score:dup.score}:null,like,brand};
 }
 function dvName(n){n=n.replace(/^(CÔNG|CHI PHÍ|PHÍ)\s+/,'');return n.startsWith('DỊCH VỤ')?n:'DỊCH VỤ '+n}
 
@@ -231,14 +241,14 @@ async function loadCatalog(file){
     if(g&&!groups[g])groups[g]=(LOAI[g.split('-')[0]]||g.split('-')[0])+' - '+g.split('-')[1];
     list.push({code,name,group:g,unit:iu>=0?row[iu]:'',brand:ib>=0?row[ib]:''})}
   catalog=list;catFile=file.name+' (tải '+fd.toLocaleString('vi-VN')+')';store('mmk_groups',groups);
-  buildIndex();renderCat();rows.forEach(rw=>{const s=suggest(rw.raw);rw.dup=s.dup});renderRows();toast(`Đã nạp ${list.length} mã từ ${file.name}`);
+  buildIndex();renderCat();rows.forEach(rw=>{const s=suggest(rw.name);rw.dup=s.dup;rw.like=s.like;rw.skip=!!s.dup});renderRows();toast(`Đã nạp ${list.length} mã từ ${file.name}`);
 }
 
 /* ================= Đầu vào ================= */
 function addRows(items){
   let n=0;for(const it of items){const raw=String(it.name||'').trim();if(!raw||raw.length<2)continue;
     const s=suggest(raw);
-    rows.push({raw,name:s.loai==='DV'?dvName(s.name):s.name,loai:s.loai,group:s.group,why:s.why,dup:s.dup,brand:s.brand,
+    rows.push({raw,name:s.loai==='DV'?dvName(s.name):s.name,loai:s.loai,group:s.group,why:s.why,dup:s.dup,like:s.like,brand:s.brand,
       unit:normUnit(it.unit)||(s.loai==='DV'?'Lần':''),price:it.price||'',tax:it.tax??8,source:it.source||'',skip:!!s.dup});n++}
   renderRows();toast(`Đã thêm ${n} dòng`);
 }
@@ -301,6 +311,7 @@ function assignCodes(){
 }
 function groupOptions(loai,sel){return '<option value="">— chọn ngành —</option>'+Object.keys(groups).filter(g=>g.startsWith(loai+'-')).sort().map(g=>`<option value="${g}"${g===sel?' selected':''}>${g.split('-')[1]} · ${esc(groups[g].replace(/^[^-]+- /,''))}</option>`).join('')}
 function renderRows(){
+  const seen={};rows.forEach((r,i)=>{const k=nkey(r.name);r.inDup=(k&&seen[k]!==undefined)?seen[k]+1:null;if(r.inDup&&!r.inDupSeen){r.skip=true;r.inDupSeen=true}if(k&&seen[k]===undefined)seen[k]=i});
   assignCodes();
   $('#tb').innerHTML=rows.map((r,i)=>`<tr class="${r.skip?'skip':''}">
     <td>${i+1}</td>
@@ -312,10 +323,10 @@ function renderRows(){
     <td><input data-i="${i}" data-f="price" value="${esc(r.price)}" inputmode="numeric"></td>
     <td><select data-i="${i}" data-f="tax">${[0,5,8,10].map(t=>`<option${+r.tax===t?' selected':''}>${t}</option>`).join('')}</select></td>
     <td><input data-i="${i}" data-f="brand" value="${esc(r.brand)}"></td>
-    <td>${r.dup?`<div class="badge warn">Có thể trùng ${esc(r.dup.code)}</div><div class="src">${esc(r.dup.name)}</div><label class="small"><input type="checkbox" data-i="${i}" data-f="skip"${r.skip?' checked':''}> Bỏ qua dòng này</label>`:(r.code?'<span class="badge ok">Sẵn sàng</span>':(!catalog.length?'<span class="stat">Chưa nạp danh mục</span>':'<span class="stat">Thiếu loại/ngành</span>'))}${!r.dup?`<label class="small" style="display:block"><input type="checkbox" data-i="${i}" data-f="skip"${r.skip?' checked':''}> Bỏ qua</label>`:''}</td>
+    <td>${r.dup?`<div class="badge warn">Có thể trùng ${esc(r.dup.code)}</div><div class="src">${esc(r.dup.name)}</div>`:''}${r.inDup?`<div class="badge warn">Trùng dòng #${r.inDup} trong danh sách</div>`:''}${!r.dup&&!r.inDup?(r.code?'<span class="badge ok">Sẵn sàng</span>':(!catalog.length?'<span class="stat">Chưa nạp danh mục</span>':'<span class="stat">Thiếu loại/ngành</span>')):''}${(r.like||[]).length?`<div class="badge sim">Kiểm tra trùng với</div><div class="src"><b>${esc(r.like[0].code)}</b> ${esc(r.like[0].name)}</div>${r.like.length>1?`<details class="like"><summary class="src" style="cursor:pointer">+ ${r.like.length-1} hàng tương tự khác</summary>${r.like.slice(1).map(x=>`<div class="src"><b>${esc(x.code)}</b> ${esc(x.name)}</div>`).join('')}</details>`:''}`:''}<label class="small"><input type="checkbox" data-i="${i}" data-f="skip"${r.skip?' checked':''}> Bỏ qua dòng này</label></td>
     <td><button class="x" data-del="${i}" title="Xóa dòng">×</button></td></tr>`).join('');
   const ready=rows.filter(r=>r.code).length;
-  $('#rowStat').innerHTML=rows.length?`<b>${rows.length}</b> dòng · <b>${ready}</b> sẵn sàng cấp mã · <b>${rows.filter(r=>r.dup).length}</b> có thể trùng`:'Chưa có dòng nào';
+  $('#rowStat').innerHTML=rows.length?`<b>${rows.length}</b> dòng · <b>${ready}</b> sẵn sàng cấp mã · <b>${rows.filter(r=>r.dup||r.inDup).length}</b> có thể trùng · <b>${rows.filter(r=>!r.dup&&(r.like||[]).length).length}</b> có hàng tương tự cần xem`:'Chưa có dòng nào';
   store('mmk_rows',rows);
 }
 $('#tb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -325,7 +336,7 @@ $('#tb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     if(r.loai==='DV'&&old!=='DV'){r.name=dvName(r.name);if(!r.unit)r.unit='Lần'}
     if(old==='DV'&&r.loai!=='DV')r.name=r.name.replace(/^DỊCH VỤ\s+/,'');renderRows()}});
 $('#tb').addEventListener('change',e=>{const el=e.target,i=el.dataset.i,f=el.dataset.f;if(i===undefined||!f)return;const r=rows[+i];
-  if(f==='skip')r.skip=el.checked;else if(f==='group'){r.group=el.value||null;r.why=''}else if(f==='name'){r.name=cleanName(el.value);if(r.loai==='DV')r.name=dvName(r.name)}
+  if(f==='skip')r.skip=el.checked;else if(f==='group'){r.group=el.value||null;r.why=''}else if(f==='name'){r.name=cleanName(el.value);if(r.loai==='DV')r.name=dvName(r.name);const s2=suggest(r.name);r.dup=s2.dup;r.like=s2.like}
   else if(f==='unit')r.unit=normUnit(el.value);else if(f==='price')r.price=num(el.value);else r[f]=el.value;renderRows()});
 
 /* ================= Xuất file ================= */
