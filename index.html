@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cấp mã hàng hóa MMK</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--ink:#14213D;--paper:#F7F6F2;--card:#FFFDF8;--soft:#5A6475;--line:#DED9CC;--acc:#B8500F;--acc2:#1F6F6B;--warn:#9A3412;--warnbg:#FFF1E6;--ok:#166534;--okbg:#ECFDF3;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'Be Vietnam Pro',Arial,sans-serif}
+header{background:var(--ink);color:#F7F6F2;padding:18px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}
+header small{color:#C9D3E3}
+main{max-width:1500px;margin:0 auto;padding:20px 16px 80px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:17px;margin:0 0 12px;display:flex;gap:10px;align-items:center}
+.step{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:14px;align-items:center;justify-content:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--ink)}
+button.primary,.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary:hover{background:#9C4309}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type=file]{display:none}
+.stat{font-size:14px;color:var(--soft)}
+.stat b{color:var(--ink)}
+header .stat{color:#C9D3E3}header .stat b{color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border-radius:20px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+textarea{width:100%;min-height:150px;font:14px/1.5 'Be Vietnam Pro',Arial,sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:22px;text-align:center;color:var(--soft);background:#fff}
+.drop.over{border-color:var(--acc);color:var(--acc)}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:1520px;table-layout:fixed;font-size:14px}
+th{background:var(--ink);color:#fff;text-align:left;padding:8px;font-weight:600;position:sticky;top:0}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top;background:#fff;overflow-wrap:anywhere}
+tr.skip td{opacity:.45}
+td label{display:flex;gap:6px;align-items:center;margin-top:4px}td input[type=checkbox]{width:auto}
+td input,td select{font:inherit;width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 10px;background:#fff;font-size:13px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on.HH{background:var(--acc);color:#fff}
+.seg button.on.VT{background:var(--acc2);color:#fff}
+.seg button.on.DV{background:#4B5563;color:#fff}
+.code{font-weight:700;white-space:nowrap}
+.src{font-size:12px;color:var(--soft);margin-top:3px}
+.badge{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 7px;border-radius:10px;margin-top:4px}
+.badge.warn{background:var(--warnbg);color:var(--warn);white-space:normal}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.sug{background:#EEF2F7;color:#334155}
+.x{border:0;background:none;color:var(--soft);font-size:18px;padding:2px 6px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:9}
+details summary{cursor:pointer;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.small{font-size:13px}
+.groups{columns:3 260px;font-size:13px;margin-top:8px}
+.groups div{break-inside:avoid;padding:2px 0}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Cấp mã hàng hóa MMK</h1><small>Mã 3 cấp [Loại]-[Ngành]-[STT] · xuất file nhập khẩu MISA eShop</small></div>
+  <div class="row">
+    <span class="stat" id="catStat">Chưa có danh mục</span>
+    <label class="btn primary" for="fCat">Nạp danh mục hiện tại (.xlsx)</label>
+    <input type="file" id="fCat" accept=".xlsx,.xls,.csv">
+  </div>
+</header>
+<main>
+<div class="panel">
+  <h2><span class="step">1</span>Danh mục hiện tại</h2>
+  <p class="small" style="margin:0 0 8px">Tải danh sách hàng hóa từ MISA eShop (Danh mục › Hàng hóa › Xuất khẩu, hoặc file "Nhập khẩu cập nhật thông tin hàng hóa") rồi nạp vào đây. Tool đọc cột <b>Mã hàng hóa</b> và <b>Tên hàng hóa</b> để biết số thứ tự tiếp theo của từng nhóm và cảnh báo hàng trùng. <b>Mỗi lần mở tool phải nạp file tải về trong ngày</b>; chưa nạp thì tool không cấp mã và không xuất file.</p>
+  <div class="row">
+    <span class="stat" id="catDetail"></span>
+    <label class="btn" for="fTpl">Nạp file mẫu nhập khẩu eShop (tùy chọn)</label><input type="file" id="fTpl" accept=".xlsx">
+    <span class="stat" id="tplStat">Chưa nạp mẫu: tool tự tạo file theo cột mẫu eShop</span>
+  </div>
+  <details style="margin-top:10px"><summary>Xem nhóm hàng và số thứ tự tiếp theo</summary><div class="groups" id="groupList"></div></details>
+</div>
+
+<div class="panel">
+  <h2><span class="step">2</span>Đưa hàng hóa mới vào</h2>
+  <div class="tabs" id="tabs">
+    <button data-t="paste" class="on">Dán tên hàng</button>
+    <button data-t="xml">Hóa đơn điện tử (XML)</button>
+    <button data-t="xlsx">File Excel (AMIS, eShop, NCC)</button>
+    <button data-t="ocr">Ảnh / PDF</button>
+  </div>
+  <div data-p="paste">
+    <textarea id="pasteBox" placeholder="Mỗi dòng một mặt hàng. Có thể dán thẳng từ Excel: Tên hàng [Tab] ĐVT [Tab] Giá bán&#10;Ví dụ:&#10;LOA SUB GẦM GHẾ JBL BASSPRO NANO	Cái	6500000&#10;Dán film cách nhiệt kính lái 3M&#10;Keo dán gioăng cửa"></textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="btnPaste">Phân tích danh sách</button><span class="hint">Tool gợi ý loại, ngành, tên chuẩn và thương hiệu; bạn xác nhận ở bước 3.</span></div>
+  </div>
+  <div data-p="xml" hidden>
+    <label class="drop" id="dropXml" for="fXml" style="display:block">Kéo thả hoặc bấm để chọn file XML hóa đơn điện tử (chọn được nhiều file)</label>
+    <input type="file" id="fXml" accept=".xml" multiple>
+    <p class="hint">Đọc chính xác tên hàng, đơn vị tính, đơn giá, thuế suất và tên người bán từ file XML (chuẩn Thông tư 78). Dòng chiết khấu, ghi chú tự bỏ qua.</p>
+  </div>
+  <div data-p="xlsx" hidden>
+    <label class="drop" id="dropXlsx" for="fXlsx" style="display:block">Kéo thả hoặc bấm để chọn file Excel có cột tên hàng</label>
+    <input type="file" id="fXlsx" accept=".xlsx,.xls,.csv">
+    <p class="hint">Tool tự tìm cột có chữ "Tên" (Tên hàng hóa, Tên vật tư…), cột ĐVT và cột giá nếu có. Mã nào đã có trong danh mục sẽ được đánh dấu trùng.</p>
+  </div>
+  <div data-p="ocr" hidden>
+    <label class="drop" id="dropOcr" for="fOcr" style="display:block">Kéo thả hoặc bấm để chọn ảnh chụp (JPG, PNG) hoặc PDF hóa đơn, báo giá</label>
+    <input type="file" id="fOcr" accept="image/*,.pdf">
+    <p class="hint">Ảnh được nhận dạng chữ tiếng Việt ngay trên máy (cần mạng ở lần đầu để tải bộ nhận dạng); PDF lấy chữ trực tiếp. Chữ đọc được chuyển sang ô "Dán tên hàng": bạn xóa các dòng không phải tên hàng rồi bấm Phân tích.</p>
+    <p class="stat" id="ocrStat"></p>
+  </div>
+</div>
+
+<div class="panel">
+  <h2><span class="step">3</span>Xác nhận loại, ngành và cấp mã</h2>
+  <div class="row" style="margin-bottom:10px">
+    <span class="stat" id="rowStat">Chưa có dòng nào</span>
+    <span style="flex:1"></span>
+    <button id="btnClear">Xóa danh sách</button>
+  </div>
+  <div class="tblwrap"><table>
+    <thead><tr><th style="width:34px">#</th><th style="width:340px">Tên trên hóa đơn (chuẩn hóa)</th><th style="width:200px">Loại</th><th style="width:210px">Ngành</th><th style="width:110px">Mã cấp</th><th style="width:80px">ĐVT</th><th style="width:110px">Giá bán</th><th style="width:70px">Thuế %</th><th style="width:110px">Thương hiệu</th><th style="width:230px">Kiểm tra</th><th style="width:34px"></th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+</div>
+
+<div class="panel">
+  <h2><span class="step">4</span>Xuất file</h2>
+  <div class="row">
+    <button class="primary" id="btnExport">Tải file nhập khẩu eShop</button>
+    <button id="btnLog">Tải nhật ký cấp mã (.xlsx)</button>
+  </div>
+  <p class="hint">Chỉ xuất các dòng đã chọn đủ loại và ngành, không bị đánh dấu "Bỏ qua". Các mã vừa xuất được tính tiếp trong lần làm việc này. Hãy nhập file vào eShop ngay sau khi xuất; lần cấp mã sau phải tải lại danh mục mới nhất từ eShop.</p>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+<datalist id="units"></datalist>
+
+<script>
+/* ================= Cấu hình ================= */
+const LOAI={HH:'Hàng hóa',VT:'Vật tư',DV:'Dịch vụ'};
+const DEFAULT_GROUPS={"HH-AT":"Hàng hóa - Âm thanh","HH-BD":"Hàng hóa - Bảo dưỡng","HH-CAM":"Hàng hóa - Camera & cảm biến","HH-DEN":"Hàng hóa - Đèn & LED","HH-GHE":"Hàng hóa - Ghế & phụ kiện ghế","HH-MH":"Hàng hóa - Màn hình & thiết bị điện tử","HH-NGT":"Hàng hóa - Ngoại thất","HH-NT":"Hàng hóa - Nội thất","HH-PHIM":"Hàng hóa - Phim cách nhiệt, PPF, wrap","HH-PK":"Hàng hóa - Phụ kiện khác","HH-SAN":"Hàng hóa - Sàn & thảm","HH-TI":"Hàng hóa - Tiện ích","VT-AT":"Vật tư - Âm thanh","VT-CA":"Vật tư - Cách âm","VT-CS":"Vật tư - Vật dụng chăm sóc xe (khăn, mút, găng tay)","VT-DC":"Vật tư - Dụng cụ (CCDC – TK 153)","VT-DEN":"Vật tư - Đèn & LED","VT-GHE":"Vật tư - Ghế & phụ kiện ghế","VT-HC":"Vật tư - Hóa chất","VT-KEO":"Vật tư - Keo, băng keo & chất tẩy keo","VT-LD":"Vật tư - Lắp đặt điện (dây, cầu chì, đầu cốt, relay)","VT-NGT":"Vật tư - Ngoại thất","VT-NT":"Vật tư - Nội thất","VT-PHIM":"Vật tư - Phim cách nhiệt, PPF, wrap","VT-SAN":"Vật tư - Sàn & thảm","DV-BD":"Dịch vụ - Bảo dưỡng","DV-CA":"Dịch vụ - Cách âm","DV-CS":"Dịch vụ - Chăm sóc xe","DV-LD":"Dịch vụ - Lắp đặt, coding & dịch vụ khác","DV-NT":"Dịch vụ - Nội thất","DV-PHIM":"Dịch vụ - Phim cách nhiệt, PPF, wrap"};
+const BRANDS=['Jbl','Merchant','Viloran','Esson','Focal','Philips','Icar','Musway','Fujitek','Soft99','Audison','Rainbow','Denso','Acdelco','Mika','Mfc','Burmester','Sime','Voltronic','Xwin','V-kool','Asakashi','Hikvision','Varta','Xado','Ability','Bosch','Kenwood','Teckwrap','Camel','Forch','X-light','Castrol','Eneos','Fujitmax','Goodyear','Pistarlight','Senfineco','Kumho','Mosconi','3m','Tuflong','Coponet','Zestech','Vietmap','Led king','Alpicool','Autofun','Harman','Landjoy','Jvc','Viettel','Pioneer','Mannol','Michelin','Bridgestone','Llumar','Xpel','Garmin','Vietmap','Kata','Hella','Osram','Shell','Total','Motul','Liqui moly','Meguiar','Sonax'];
+const UNITS=['Cái','Bộ','Chiếc','Cặp','Đôi','Chai','Lọ','Bình','Can','Thùng','Hộp','Gói','Túi','Cuộn','Mét','M2','Tấm','Lít','ml','Kg','Gam','Cây','Thanh','Tuýp','Miếng','Viên','Xe','Lần'];
+const FIX=[[/\bANDROI\b/g,'ANDROID'],[/MOSCONL/g,'MOSCONI'],[/Ố TÔ/g,'Ô TÔ'],[/TAPPLO/g,'TAPLO'],[/HYBRIT/g,'HYBRID'],[/VINFAT\b/g,'VINFAST'],[/HIKVISON/g,'HIKVISION'],[/\bOTO\b/g,'Ô TÔ'],[/,?\s*(HÀNG\s+)?MỚI 100%\.?/g,''],[/\s+/g,' ']];
+const DV_HEAD=/^(DỊCH VỤ|DV |CÔNG |PHÍ |CHI PHÍ |DÁN |RỬA |VỆ SINH|ĐÁNH BÓNG|PHỦ |LẮP |LẮP ĐẶT|THI CÔNG|BỌC |SƠN |NẠP |SỬA |CÂN CHỈNH|CODING|CÁCH ÂM CHỐNG|TẨY |ĐỔI MÀU|NÂNG CẤP|BẢO DƯỠNG|ÉP |VÁ )/;
+/* Từ khóa dự phòng khi danh mục chưa có hàng tương tự */
+const KW=[
+ ['VT','KEO',/KEO|BĂNG DÍNH/],['VT','LD',/^DÂY|CẦU CHÌ|ĐẦU CỐT|RELAY/],['VT','CS',/KHĂN|MÚT|GĂNG TAY/],
+ ['VT','HC',/DUNG DỊCH|HÓA CHẤT|BỌT TUYẾT|XI ĐÁNH|WAX/],['VT','DC',/^SÚNG|^CHỔI|MÁY ĐÁNH BÓNG/],
+ ['HH','AT',/LOA|AMPLI|AMPLY|SUB\b|DSP/],['HH','DEN',/ĐÈN|LED|BI GẦM|BI LED/],['HH','CAM',/CAMERA|CẢM BIẾN/],
+ ['HH','MH',/MÀN HÌNH|ANDROID BOX|HUD|ĐỊNH VỊ/],['HH','BD',/NHỚT|LỌC |PHỤ GIA|ẮC QUY|LỐP/],['HH','GHE',/GHẾ/],
+ ['HH','SAN',/THẢM SÀN|SÀN /],['HH','NGT',/ỐP|BODY|MÂM|GẠT MƯA|CA LĂNG|CHẮN BÙN|TAY NẮM/]];
+
+/* ================= Trạng thái ================= */
+let catalog=[];let catFile='';   // {code,name,group,unit,brand}
+let groups={...DEFAULT_GROUPS};
+let tplBook=null, tplName='';
+let rows=[];      // dòng đang xử lý
+let idf={}, vecs=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+
+/* ================= Chuẩn hóa & so khớp ================= */
+function strip(s){return String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/Đ/g,'D')}
+function tokens(s){return strip(s).replace(/[^A-Z0-9.]+/g,' ').split(' ').map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w.length>1||/\d/.test(w))}
+function cleanName(s){let n=String(s||'').toUpperCase().trim();for(const [a,b] of FIX)n=n.replace(a,b);return n.replace(/\s*([,/])\s*/g,'$1 ').trim().replace(/[ ,.\-]+$/,'')}
+function buildIndex(){
+  const df={};vecs=catalog.map(c=>{const t=[...new Set(tokens(c.name))];t.forEach(w=>df[w]=(df[w]||0)+1);return t});
+  const N=catalog.length||1;idf={};for(const w in df)idf[w]=Math.log(1+N/df[w]);
+  vecs=vecs.map((t,ix)=>{const head=new Set(tokens(catalog[ix].name).slice(0,2));const v={};let n=0;t.forEach(w=>{const x=idf[w]*(head.has(w)?2.5:1);v[w]=x;n+=x*x});return {v,n:Math.sqrt(n)||1}});
+}
+function similar(name,k=5){
+  const t=[...new Set(tokens(name))];if(!t.length||!catalog.length)return[];
+  const head=new Set(tokens(name).slice(0,2));const q={};let qn=0;t.forEach(w=>{const x=(idf[w]||Math.log(1+catalog.length))*(head.has(w)?2.5:1);q[w]=x;qn+=x*x});qn=Math.sqrt(qn)||1;
+  const out=[];vecs.forEach((d,i)=>{let s=0;for(const w in q)if(d.v[w])s+=q[w]*d.v[w];if(s>0)out.push([s/(qn*d.n),i])});
+  return out.sort((a,b)=>b[0]-a[0]).slice(0,k).map(([s,i])=>({score:s,item:catalog[i]}));
+}
+function suggest(name){
+  const n=cleanName(name);let loai=null,group=null,why='';
+  const sims=similar(n,7);
+  const isDV=DV_HEAD.test(n);
+  if(sims.length&&sims[0].score>=0.3){
+    const vote={};sims.forEach(s=>{const g=s.item.group;if(!g)return;if((g.startsWith('DV-'))!==isDV)return;vote[g]=(vote[g]||0)+s.score});
+    group=Object.entries(vote).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+    if(group){loai=group.split('-')[0];const best=sims.find(s=>s.item.group===group);why='Giống: '+best.item.code}
+  }
+  if(!group&&isDV)loai='DV';
+  if(!group){for(const [l,g,rx] of KW){if(rx.test(n)){loai=l;group=g?l+'-'+g:null;why='Theo từ khóa';break}}}
+  if(loai==='DV'&&!group){const m=n.match(/DÁN|FILM|PPF/)?'PHIM':n.match(/RỬA|VỆ SINH|ĐÁNH BÓNG|CERAMIC/)?'CS':n.match(/CÁCH ÂM/)?'CA':n.match(/BỌC|GHẾ|NỘI THẤT/)?'NT':n.match(/NHỚT|NẠP GA|SỬA|BẢO DƯỠNG|SƠN/)?'BD':'LD';group='DV-'+m}
+  const dup=sims.find(s=>s.score>=0.82);
+  let brand='';for(const b of BRANDS){const re=new RegExp('(^|[^A-Z0-9])'+strip(b).replace(/[-]/g,'\\-')+'($|[^A-Z0-9])');if(re.test(strip(n))){brand=b.toUpperCase();break}}
+  return {name:n,loai,group,why,dup:dup?{code:dup.item.code,name:dup.item.name,score:dup.score}:null,brand};
+}
+function dvName(n){n=n.replace(/^(CÔNG|CHI PHÍ|PHÍ)\s+/,'');return n.startsWith('DỊCH VỤ')?n:'DỊCH VỤ '+n}
+
+/* ================= Danh mục ================= */
+function maxStt(){const m={};for(const c of catalog){const r=/^([A-Z]+-[A-Z]+)-(\d+)$/.exec(c.code||'');if(r)m[r[1]]=Math.max(m[r[1]]||0,+r[2])}return m}
+function renderCat(){
+  const m=maxStt();
+  $('#catStat').innerHTML=catalog.length?`Danh mục: <b>${catalog.length}</b> mã`:'Chưa có danh mục';
+  $('#catDetail').innerHTML=catalog.length?`Đã nạp <b>${catalog.length}</b> mã, <b>${Object.keys(groups).length}</b> nhóm · ${esc(catFile)}`:'<span style="color:#9A3412"><b>Bắt buộc:</b> tải danh sách hàng hóa mới nhất từ eShop hôm nay và nạp vào trước khi cấp mã.</span>';
+  $('#btnExport').disabled=!catalog.length;
+  $('#groupList').innerHTML=Object.keys(groups).sort().map(g=>`<div><b>${g}</b> ${esc(groups[g].replace(/^[^-]+- /,''))} · tiếp theo <b>${String((m[g]||0)+1).padStart(3,'0')}</b></div>`).join('');
+}
+function findCol(hdr,res){for(const re of res){const i=hdr.findIndex(h=>re.test(strip(h)));if(i>=0)return i}return -1}
+function sheetRows(ws){return XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false})}
+function locateHeader(aoa,need){for(let r=0;r<Math.min(aoa.length,15);r++){const h=aoa[r].map(x=>strip(x));if(need.every(re=>h.some(x=>re.test(x))))return r}return -1}
+async function loadCatalog(file){
+  const fd=new Date(file.lastModified),today=new Date();
+  if(fd.toDateString()!==today.toDateString()){
+    toast('File danh mục là bản ngày '+fd.toLocaleDateString('vi-VN')+'. Hãy tải lại danh sách hàng hóa từ eShop hôm nay rồi nạp lại.');
+    $('#catDetail').innerHTML='<span style="color:#9A3412"><b>Chưa nạp:</b> file chọn là bản ngày '+fd.toLocaleDateString('vi-VN')+', không phải bản mới nhất hôm nay.</span>';return}
+  const wb=XLSX.read(await file.arrayBuffer());let found=null;
+  for(const sn of wb.SheetNames){const aoa=sheetRows(wb.Sheets[sn]);const r=locateHeader(aoa,[/^MA HANG/,/^TEN HANG/]);if(r>=0){found={aoa,r};break}}
+  if(!found){toast('Không tìm thấy cột "Mã hàng hóa" và "Tên hàng hóa" trong file');return}
+  const {aoa,r}=found,h=aoa[r];
+  const ic=findCol(h,[/^MA HANG HOA$/,/^MA HANG/]),inm=findCol(h,[/^TEN HANG HOA$/,/^TEN HANG/]),
+        ig=findCol(h,[/^MA NHOM HANG/,/^NHOM HANG HOA$/,/^NHOM HANG/]),ign=findCol(h,[/^TEN NHOM HANG/]),iu=findCol(h,[/^DON VI TINH$/,/^DVT$/]),ib=findCol(h,[/^THUONG HIEU/]);
+  const list=[];
+  for(const row of aoa.slice(r+1)){const code=String(row[ic]||'').trim();const name=String(row[inm]||'').trim();
+    if(!code||!name||/^(BAT BUOC|KHONG BAT BUOC|NHAP )/.test(strip(code)))continue;
+    let g=ig>=0?String(row[ig]||'').trim():'';const m=/^([A-Z]+-[A-Z]+)-\d+$/.exec(code);if(!/^[A-Z]+-[A-Z]+$/.test(g))g=m?m[1]:g;
+    if(g&&ign>=0&&row[ign]&&!groups[g])groups[g]=String(row[ign]);
+    if(g&&!groups[g])groups[g]=(LOAI[g.split('-')[0]]||g.split('-')[0])+' - '+g.split('-')[1];
+    list.push({code,name,group:g,unit:iu>=0?row[iu]:'',brand:ib>=0?row[ib]:''})}
+  catalog=list;catFile=file.name+' (tải '+fd.toLocaleString('vi-VN')+')';store('mmk_groups',groups);
+  buildIndex();renderCat();rows.forEach(rw=>{const s=suggest(rw.raw);rw.dup=s.dup});renderRows();toast(`Đã nạp ${list.length} mã từ ${file.name}`);
+}
+
+/* ================= Đầu vào ================= */
+function addRows(items){
+  let n=0;for(const it of items){const raw=String(it.name||'').trim();if(!raw||raw.length<2)continue;
+    const s=suggest(raw);
+    rows.push({raw,name:s.loai==='DV'?dvName(s.name):s.name,loai:s.loai,group:s.group,why:s.why,dup:s.dup,brand:s.brand,
+      unit:normUnit(it.unit)||(s.loai==='DV'?'Lần':''),price:it.price||'',tax:it.tax??8,source:it.source||'',skip:!!s.dup});n++}
+  renderRows();toast(`Đã thêm ${n} dòng`);
+}
+function normUnit(u){u=String(u||'').trim();if(!u)return'';const f=UNITS.find(x=>strip(x)===strip(u));return f||u.charAt(0).toUpperCase()+u.slice(1).toLowerCase()}
+function num(s){s=String(s||'').replace(/[^\d.,-]/g,'');if(!s)return'';if(/,\d{3}(\D|$)/.test(s)||/\.\d{3}(\D|$)/.test(s))s=s.replace(/[.,](?=\d{3}(\D|$))/g,'');return parseFloat(s.replace(',','.'))||''}
+function parsePaste(){
+  const lines=$('#pasteBox').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const items=lines.map(l=>{const c=l.split('\t').map(x=>x.trim());let name=c[0],unit='',price='';
+    if(c.length>1){for(const x of c.slice(1)){if(!unit&&UNITS.some(u=>strip(u)===strip(x)))unit=x;else if(!price&&/\d{3}/.test(x))price=num(x);else if(!name)name=x}}
+    name=name.replace(/^\d+[.)]\s+/,'');return{name,unit,price,source:'Dán'}});
+  addRows(items);$('#pasteBox').value='';
+}
+async function parseXml(files){
+  const items=[];
+  for(const f of files){const doc=new DOMParser().parseFromString(await f.text(),'text/xml');
+    const seller=doc.querySelector('NBan > Ten')?.textContent||'';const no=doc.querySelector('TTChung > SHDon')?.textContent||'';
+    doc.querySelectorAll('HHDVu').forEach(h=>{const g=t=>h.querySelector(t)?.textContent?.trim()||'';const tc=g('TChat');
+      if(tc&&!['1','2'].includes(tc))return;const ts=g('TSuat').replace('%','');
+      items.push({name:g('THHDVu'),unit:g('DVTinh'),price:'',tax:/^\d+$/.test(ts)?+ts:8,source:`HĐ ${no} · ${seller}`.trim()})})}
+  if(!items.length){toast('Không đọc được dòng hàng nào trong XML');return}
+  addRows(items);
+}
+async function parseXlsx(file){
+  const wb=XLSX.read(await file.arrayBuffer());const items=[];
+  for(const sn of wb.SheetNames){const aoa=sheetRows(wb.Sheets[sn]);const r=locateHeader(aoa,[/^TEN/]);if(r<0)continue;const h=aoa[r];
+    const inm=findCol(h,[/^TEN HANG HOA$/,/^TEN HANG/,/^TEN VAT TU/,/^TEN SAN PHAM/,/^TEN/]),iu=findCol(h,[/^DON VI TINH/,/^DVT/]),ip=findCol(h,[/^GIA BAN/,/^DON GIA/,/^GIA/]),ic=findCol(h,[/^MA HANG/]);
+    for(const row of aoa.slice(r+1)){const name=row[inm];if(!name||/^(BAT BUOC|KHONG BAT BUOC)/.test(strip(name)))continue;
+      items.push({name,unit:iu>=0?row[iu]:'',price:ip>=0?num(row[ip]):'',source:`${file.name}${ic>=0&&row[ic]?' · mã cũ '+row[ic]:''}`})}
+    if(items.length)break}
+  if(!items.length){toast('Không tìm thấy cột tên hàng trong file');return}
+  addRows(items);
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Không tải được '+src));document.head.appendChild(s)})}
+async function parseOcr(file){
+  const st=$('#ocrStat');let text='';
+  try{
+    if(/pdf$/i.test(file.name)||file.type==='application/pdf'){
+      st.textContent='Đang đọc PDF…';await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+      for(let p=1;p<=pdf.numPages;p++){const c=await (await pdf.getPage(p)).getTextContent();let y=null,line=[];const out=[];
+        for(const it of c.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){out.push(line.join(' '));line=[]}line.push(it.str);y=yy}
+        out.push(line.join(' '));text+=out.join('\n')+'\n'}
+      if(text.trim().length<20)st.textContent='PDF dạng ảnh: hãy chụp ảnh từng trang và chọn file ảnh.';
+    }else{
+      st.textContent='Đang tải bộ nhận dạng tiếng Việt…';await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+      const r=await Tesseract.recognize(file,'vie',{logger:m=>{if(m.status==='recognizing text')st.textContent='Đang nhận dạng chữ… '+Math.round(m.progress*100)+'%'}});text=r.data.text;
+    }
+  }catch(e){st.textContent='Lỗi: '+e.message+'. Kiểm tra kết nối mạng.';return}
+  const lines=text.split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(l=>l.length>3&&/[A-Za-zÀ-ỹ]{2}/.test(l));
+  $('#pasteBox').value=lines.join('\n');st.textContent=`Đã đọc ${lines.length} dòng, chuyển sang ô "Dán tên hàng". Xóa các dòng không phải tên hàng rồi bấm Phân tích.`;
+  showTab('paste');
+}
+
+/* ================= Bảng xác nhận ================= */
+function assignCodes(){
+  const m=maxStt();const used={};
+  rows.forEach(r=>{r.code='';if(!catalog.length||r.skip||!r.loai||!r.group||!r.group.startsWith(r.loai+'-'))return;
+    used[r.group]=(used[r.group]??(m[r.group]||0))+1;r.code=r.group+'-'+String(used[r.group]).padStart(3,'0')});
+}
+function groupOptions(loai,sel){return '<option value="">— chọn ngành —</option>'+Object.keys(groups).filter(g=>g.startsWith(loai+'-')).sort().map(g=>`<option value="${g}"${g===sel?' selected':''}>${g.split('-')[1]} · ${esc(groups[g].replace(/^[^-]+- /,''))}</option>`).join('')}
+function renderRows(){
+  assignCodes();
+  $('#tb').innerHTML=rows.map((r,i)=>`<tr class="${r.skip?'skip':''}">
+    <td>${i+1}</td>
+    <td><input data-i="${i}" data-f="name" value="${esc(r.name)}"><div class="src">${esc(r.raw)}${r.source?' · '+esc(r.source):''}</div></td>
+    <td><div class="seg">${Object.keys(LOAI).map(l=>`<button class="${l}${r.loai===l?' on':''}" data-i="${i}" data-l="${l}">${LOAI[l]}</button>`).join('')}</div></td>
+    <td>${r.loai?`<select data-i="${i}" data-f="group">${groupOptions(r.loai,r.group)}</select>`:'<span class="stat">Chọn loại trước</span>'}${r.why&&r.group?`<div class="badge sug">${esc(r.why)}</div>`:''}</td>
+    <td class="code">${r.code||'<span class="stat">—</span>'}</td>
+    <td><input list="units" data-i="${i}" data-f="unit" value="${esc(r.unit)}"></td>
+    <td><input data-i="${i}" data-f="price" value="${esc(r.price)}" inputmode="numeric"></td>
+    <td><select data-i="${i}" data-f="tax">${[0,5,8,10].map(t=>`<option${+r.tax===t?' selected':''}>${t}</option>`).join('')}</select></td>
+    <td><input data-i="${i}" data-f="brand" value="${esc(r.brand)}"></td>
+    <td>${r.dup?`<div class="badge warn">Có thể trùng ${esc(r.dup.code)}</div><div class="src">${esc(r.dup.name)}</div><label class="small"><input type="checkbox" data-i="${i}" data-f="skip"${r.skip?' checked':''}> Bỏ qua dòng này</label>`:(r.code?'<span class="badge ok">Sẵn sàng</span>':(!catalog.length?'<span class="stat">Chưa nạp danh mục</span>':'<span class="stat">Thiếu loại/ngành</span>'))}${!r.dup?`<label class="small" style="display:block"><input type="checkbox" data-i="${i}" data-f="skip"${r.skip?' checked':''}> Bỏ qua</label>`:''}</td>
+    <td><button class="x" data-del="${i}" title="Xóa dòng">×</button></td></tr>`).join('');
+  const ready=rows.filter(r=>r.code).length;
+  $('#rowStat').innerHTML=rows.length?`<b>${rows.length}</b> dòng · <b>${ready}</b> sẵn sàng cấp mã · <b>${rows.filter(r=>r.dup).length}</b> có thể trùng`:'Chưa có dòng nào';
+  store('mmk_rows',rows);
+}
+$('#tb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){rows.splice(+b.dataset.del,1);renderRows();return}
+  if(b.dataset.l){const r=rows[+b.dataset.i];const old=r.loai;r.loai=b.dataset.l;
+    if(!r.group||!r.group.startsWith(r.loai+'-')){r.group=null;r.why=''}
+    if(r.loai==='DV'&&old!=='DV'){r.name=dvName(r.name);if(!r.unit)r.unit='Lần'}
+    if(old==='DV'&&r.loai!=='DV')r.name=r.name.replace(/^DỊCH VỤ\s+/,'');renderRows()}});
+$('#tb').addEventListener('change',e=>{const el=e.target,i=el.dataset.i,f=el.dataset.f;if(i===undefined||!f)return;const r=rows[+i];
+  if(f==='skip')r.skip=el.checked;else if(f==='group'){r.group=el.value||null;r.why=''}else if(f==='name'){r.name=cleanName(el.value);if(r.loai==='DV')r.name=dvName(r.name)}
+  else if(f==='unit')r.unit=normUnit(el.value);else if(f==='price')r.price=num(el.value);else r[f]=el.value;renderRows()});
+
+/* ================= Xuất file ================= */
+const COLS={E:'Loại hàng hóa',F:'Mã hàng hóa',I:'Tên hàng hóa',J:'Giá bán',K:'Đơn vị tính',L:'Thuế suất (%)',M:'Là dịch vụ',N:'Thương hiệu',O:'Mã nhóm hàng hóa',P:'Tên nhóm hàng hóa',Y:'Tên hàng hóa trên hóa đơn',AU:'Mô tả'};
+const HDR3=['Phạm vi áp dụng','Danh sách cửa hàng áp dụng','Là mặt hàng thuốc','Số đăng ký','Loại hàng hóa','Mã hàng hóa','Mã vạch','Mã hàng hóa cha','Tên hàng hóa','Giá bán','Đơn vị tính','Thuế suất (%)','Là dịch vụ','Thương hiệu','Mã nhóm hàng hóa','Tên nhóm hàng hóa','Trọng lượng (gram)','Bắt buộc nhập Lô/HSD','Cận date (ngày)','Link ảnh hàng hóa','% tính thuế GTGT','% tính thuế TNCN','Giảm thuế theo quy định','Nhóm ngành nghề con','Tên hàng hóa trên hóa đơn','Mã đơn vị tính chuyển đổi','Tên','Tỷ lệ quy đổi','Giá bán theo ĐVT','Mã vạch theo ĐVT','Là ĐVT bán mặc định','Là ĐVT nhập mặc định','Quản lý mã vạch theo ĐVT','Tên nhóm thuộc tính 1','Các giá trị của thuộc tính 1','Tên nhóm thuộc tính 2','Các giá trị của thuộc tính 2','Tên nhóm thuộc tính 3','Các giá trị của thuộc tính 3','Tên nhóm thuộc tính 4','Các giá trị của thuộc tính 4','Tên nhóm thuộc tính 5','Các giá trị của thuộc tính 5','Mã kho','Số lượng','Giá trị','Mô tả','Nhãn','Mã nhà cung cấp','Tồn kho tối thiểu','Mã vị trí lưu kho','Tên trường 1','Giá trị trường 1','Tên trường 2','Giá trị trường 2','Tên trường 3','Giá trị trường 3','Tên trường 4','Giá trị trường 4','Tên trường 5','Giá trị trường 5'];
+function readyRows(){return rows.filter(r=>r.code&&!r.skip)}
+function stamp(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')}
+function exportEshop(){
+  if(!catalog.length){toast('Hãy nạp danh mục mới nhất từ eShop trước khi xuất');return}
+  const list=readyRows();if(!list.length){toast('Chưa có dòng nào đủ loại và ngành');return}
+  let wb,ws,start=6;
+  if(tplBook){wb=tplBook;ws=wb.Sheets['Tep nhap khau']||wb.Sheets[wb.SheetNames.find(n=>/nhap khau/i.test(strip(n)))];
+    const aoa=sheetRows(ws);start=Math.max(6,aoa.findIndex((r,i)=>i>=5&&!r.some(x=>String(x).trim()))+1||aoa.length+1)}
+  if(!ws){wb=XLSX.utils.book_new();
+    const aoa=[['','','','','TỆP NHẬP KHẨU DANH SÁCH HÀNG HÓA VÀO MISA ESHOP'],['CỬA HÀNG ÁP DỤNG','','Thông tin thuốc','','THÔNG TIN CƠ BẢN'],HDR3,[],[]];
+    ws=XLSX.utils.aoa_to_sheet(aoa);XLSX.utils.book_append_sheet(wb,ws,'Tep nhap khau')}
+  list.forEach((r,k)=>{const rr=start+k;const v={E:'Hàng hóa không có thuộc tính',F:r.code,I:r.name,J:+r.price||0,K:r.unit||'Cái',L:+r.tax,M:r.loai==='DV'?'Có':'Không',N:r.brand||'',O:r.group,P:groups[r.group]||'',Y:r.name,AU:r.raw!==r.name?r.raw:''};
+    for(const c in v){if(v[c]===''||v[c]==null)continue;XLSX.utils.sheet_add_aoa(ws,[[v[c]]],{origin:c+rr})}});
+  XLSX.writeFile(wb,`Nhap_khau_hang_hoa_MMK_${stamp()}.xlsx`);
+  list.forEach(r=>catalog.push({code:r.code,name:r.name,group:r.group,unit:r.unit,brand:r.brand}));buildIndex();renderCat();
+  logIssued(list);rows=rows.filter(r=>!(r.code&&!r.skip));renderRows();
+  toast(`Đã xuất ${list.length} mã. Nhập file vào eShop rồi tải lại danh mục.`);
+  if(tplBook){toast('Đã điền vào file mẫu; hãy nạp lại file mẫu gốc cho lần sau');tplBook=null;$('#tplStat').textContent='Chưa nạp mẫu: tool tự tạo file theo cột mẫu eShop'}
+}
+function logIssued(list){const log=load('mmk_log')||[];const t=new Date().toLocaleString('vi-VN');list.forEach(r=>log.push({'Thời gian':t,'Mã hàng':r.code,'Tên trên HĐĐT':r.name,'Loại':LOAI[r.loai],'Nhóm':r.group,'ĐVT':r.unit,'Giá bán':r.price,'Thuế %':r.tax,'Thương hiệu':r.brand,'Tên gốc':r.raw,'Nguồn':r.source}));store('mmk_log',log)}
+function exportLog(){const log=load('mmk_log')||[];if(!log.length){toast('Chưa có mã nào được cấp trên máy này');return}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(log),'Nhat ky cap ma');XLSX.writeFile(wb,`Nhat_ky_cap_ma_${stamp()}.xlsx`)}
+
+/* ================= Sự kiện ================= */
+function showTab(t){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==t)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
+$('#fCat').onchange=e=>{if(e.target.files[0])loadCatalog(e.target.files[0]).catch(er=>toast('Lỗi đọc file: '+er.message));e.target.value=''};
+$('#fTpl').onchange=async e=>{const f=e.target.files[0];if(!f)return;tplBook=XLSX.read(await f.arrayBuffer());tplName=f.name;
+  $('#tplStat').textContent=tplBook.Sheets['Tep nhap khau']?`Đã nạp mẫu: ${f.name}`:'File không có sheet "Tep nhap khau", sẽ tự tạo file';e.target.value=''};
+$('#btnPaste').onclick=parsePaste;
+$('#fXml').onchange=e=>{if(e.target.files.length)parseXml([...e.target.files]);e.target.value=''};
+$('#fXlsx').onchange=e=>{if(e.target.files[0])parseXlsx(e.target.files[0]);e.target.value=''};
+$('#fOcr').onchange=e=>{if(e.target.files[0])parseOcr(e.target.files[0]);e.target.value=''};
+[['#dropXml',f=>parseXml(f)],['#dropXlsx',f=>parseXlsx(f[0])],['#dropOcr',f=>parseOcr(f[0])]].forEach(([s,fn])=>{const d=$(s);
+  d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});d.addEventListener('dragleave',()=>d.classList.remove('over'));
+  d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');if(e.dataTransfer.files.length)fn([...e.dataTransfer.files])})});
+$('#btnClear').onclick=()=>{if(rows.length&&confirm('Xóa toàn bộ danh sách đang xử lý?')){rows=[];renderRows()}};
+$('#btnExport').onclick=exportEshop;$('#btnLog').onclick=exportLog;
+$('#units').innerHTML=UNITS.map(u=>`<option value="${u}">`).join('');
+catalog=[];groups={...DEFAULT_GROUPS,...(load('mmk_groups')||{})};rows=load('mmk_rows')||[];
+buildIndex();renderCat();renderRows();
+</script>
+</body>
+</html>
