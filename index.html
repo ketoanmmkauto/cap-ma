@@ -148,7 +148,7 @@ details summary{cursor:pointer;font-weight:600}
 <section data-view="cap" hidden>
 <div class="panel">
   <h2><span class="step">1</span>Danh mục hiện tại</h2>
-  <p class="small" style="margin:0 0 8px">Tải danh sách hàng hóa từ MISA eShop (Danh mục › Hàng hóa › Xuất khẩu, hoặc file "Nhập khẩu cập nhật thông tin hàng hóa") rồi nạp vào đây. Tool đọc cột <b>Mã hàng hóa</b> và <b>Tên hàng hóa</b> để biết số thứ tự tiếp theo của từng nhóm và cảnh báo hàng trùng. <b>Mỗi lần mở tool phải nạp file tải về trong ngày</b>; chưa nạp thì tool không cấp mã và không xuất file.</p>
+  <p class="small" style="margin:0 0 8px">Tool cấp số tiếp theo dựa trên <b>danh sách eShop mới nhất đã đưa lên dữ liệu chung</b>, không cần nạp file. Hàng đã có trong danh sách sẽ được cảnh báo trùng. Cấp xong hãy nhập file vào eShop ngay rồi báo người quản lý cập nhật dữ liệu chung.</p>
   <div class="row">
     <span class="stat" id="catDetail"></span>
     <label class="btn" for="fTpl">Dùng file mẫu khác (chỉ khi eShop đổi mẫu)</label><input type="file" id="fTpl" accept=".xlsx">
@@ -288,34 +288,21 @@ function maxStt(){const m={};for(const c of catalog){const r=/^([A-Z]+-[A-Z]+)-(
   return m}
 function renderCat(){
   const m=maxStt();
-  $('#catStat').innerHTML=catalog.length?`Danh mục: <b>${catalog.length}</b> mã`:'Cấp mã: chưa nạp file eShop hôm nay';
-  $('#catDetail').innerHTML=catalog.length?`Đã nạp <b>${catalog.length}</b> mã, <b>${Object.keys(groups).length}</b> nhóm · ${esc(catFile)}`:'<span style="color:#9A3412"><b>Bắt buộc:</b> tải danh sách hàng hóa mới nhất từ eShop hôm nay và nạp vào trước khi cấp mã.</span>';
+  $('#catStat').innerHTML=catalog.length?`Danh mục: <b>${catalog.length}</b> mã`:'Đang tải danh sách…';
+  $('#catDetail').innerHTML=catalog.length?`Đang dùng <b>${catalog.length}</b> mã, <b>${Object.keys(groups).length}</b> nhóm · ${esc(catFile)}`:booting?'Đang tải danh sách…':'<span style="color:#9A3412"><b>Chưa có danh sách eShop.</b> Hãy kiểm tra mạng rồi mở lại trang.</span>';
   $('#btnExport').disabled=!catalog.length;
   $('#groupList').innerHTML=Object.keys(groups).sort().map(g=>`<div><b>${g}</b> ${esc(groups[g].replace(/^[^-]+- /,''))} · tiếp theo <b>${String((m[g]||0)+1).padStart(3,'0')}</b></div>`).join('');
 }
 function findCol(hdr,res){for(const re of res){const i=hdr.findIndex(h=>re.test(strip(h)));if(i>=0)return i}return -1}
 function sheetRows(ws){return XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false})}
 function locateHeader(aoa,need){for(let r=0;r<Math.min(aoa.length,15);r++){const h=aoa[r].map(x=>strip(x));if(need.every(re=>h.some(x=>re.test(x))))return r}return -1}
-async function loadCatalog(file){
-  const fd=new Date(file.lastModified),today=new Date();
-  if(fd.toDateString()!==today.toDateString()){
-    toast('File danh mục là bản ngày '+fd.toLocaleDateString('vi-VN')+'. Hãy tải lại danh sách hàng hóa từ eShop hôm nay rồi nạp lại.');
-    $('#catDetail').innerHTML='<span style="color:#9A3412"><b>Chưa nạp:</b> file chọn là bản ngày '+fd.toLocaleDateString('vi-VN')+', không phải bản mới nhất hôm nay.</span>';return}
-  const wb=XLSX.read(await file.arrayBuffer());let found=null;
-  for(const sn of wb.SheetNames){const aoa=sheetRows(wb.Sheets[sn]);const r=locateHeader(aoa,[/^MA HANG/,/^TEN HANG/]);if(r>=0){found={aoa,r};break}}
-  if(!found){toast('Không tìm thấy cột "Mã hàng hóa" và "Tên hàng hóa" trong file');return}
-  const {aoa,r}=found,h=aoa[r];
-  const ic=findCol(h,[/^MA HANG HOA$/,/^MA HANG/]),inm=findCol(h,[/^TEN HANG HOA$/,/^TEN HANG/]),
-        ig=findCol(h,[/^MA NHOM HANG/,/^NHOM HANG HOA$/,/^NHOM HANG/]),ign=findCol(h,[/^TEN NHOM HANG/]),iu=findCol(h,[/^DON VI TINH$/,/^DVT$/]),ib=findCol(h,[/^THUONG HIEU/]);
-  const list=[];
-  for(const row of aoa.slice(r+1)){const code=String(row[ic]||'').trim();const name=String(row[inm]||'').trim();
-    if(!code||!name||/^(BAT BUOC|KHONG BAT BUOC|NHAP )/.test(strip(code)))continue;
-    let g=ig>=0?String(row[ig]||'').trim():'';const m=/^([A-Z]+-[A-Z]+)-\d+$/.exec(code);if(!/^[A-Z]+-[A-Z]+$/.test(g))g=m?m[1]:g;
-    if(g&&ign>=0&&row[ign]&&!groups[g])groups[g]=String(row[ign]);
-    if(g&&!groups[g])groups[g]=(LOAI[g.split('-')[0]]||g.split('-')[0])+' - '+g.split('-')[1];
-    list.push({code,name,group:g,unit:iu>=0?row[iu]:'',brand:ib>=0?row[ib]:''})}
-  catalog=list;catFile=file.name+' (tải '+fd.toLocaleString('vi-VN')+')';store('mmk_groups',groups);
-  buildIndex();renderCat();rows.forEach(rw=>{const s=suggest(rw.name);rw.dup=s.dup;rw.like=s.like;rw.skip=!!s.dup});renderRows();toast(`Đã nạp ${list.length} mã từ ${file.name}`);
+/* Danh mục để cấp mã = danh sách eShop đang dùng (dữ liệu chung hoặc file vừa nạp) + mã vừa cấp trên máy này mà danh sách chưa kịp có */
+function setCatalog(){
+  const iss=(load('mmk_issued')||[]).filter(x=>!esBy[x.code]&&x.at>esAt);store('mmk_issued',iss);
+  catalog=es.map(x=>({code:x.code,name:x.name,group:/^([A-Z]+-[A-Z]+)-\d+$/.exec(x.code)?.[1]||'',unit:x.unit,brand:x.brand||''})).concat(es.length?iss:[]);
+  catalog.forEach(c=>{const g=c.group;if(g&&!groups[g])groups[g]=(LOAI[g.split('-')[0]]||g.split('-')[0])+' - '+g.split('-')[1]});
+  catFile=esInfo;store('mmk_groups',groups);buildIndex();renderCat();
+  rows.forEach(rw=>{const s=suggest(rw.name);if(s.dup&&!rw.dup)rw.skip=true;rw.dup=s.dup;rw.like=s.like});renderRows();
 }
 
 /* ================= Đầu vào ================= */
@@ -422,8 +409,9 @@ const COLS={E:'Loại hàng hóa',F:'Mã hàng hóa',I:'Tên hàng hóa',J:'Giá
 const HDR3=['Phạm vi áp dụng','Danh sách cửa hàng áp dụng','Là mặt hàng thuốc','Số đăng ký','Loại hàng hóa','Mã hàng hóa','Mã vạch','Mã hàng hóa cha','Tên hàng hóa','Giá bán','Đơn vị tính','Thuế suất (%)','Là dịch vụ','Thương hiệu','Mã nhóm hàng hóa','Tên nhóm hàng hóa','Trọng lượng (gram)','Bắt buộc nhập Lô/HSD','Cận date (ngày)','Link ảnh hàng hóa','% tính thuế GTGT','% tính thuế TNCN','Giảm thuế theo quy định','Nhóm ngành nghề con','Tên hàng hóa trên hóa đơn','Mã đơn vị tính chuyển đổi','Tên','Tỷ lệ quy đổi','Giá bán theo ĐVT','Mã vạch theo ĐVT','Là ĐVT bán mặc định','Là ĐVT nhập mặc định','Quản lý mã vạch theo ĐVT','Tên nhóm thuộc tính 1','Các giá trị của thuộc tính 1','Tên nhóm thuộc tính 2','Các giá trị của thuộc tính 2','Tên nhóm thuộc tính 3','Các giá trị của thuộc tính 3','Tên nhóm thuộc tính 4','Các giá trị của thuộc tính 4','Tên nhóm thuộc tính 5','Các giá trị của thuộc tính 5','Mã kho','Số lượng','Giá trị','Mô tả','Nhãn','Mã nhà cung cấp','Tồn kho tối thiểu','Mã vị trí lưu kho','Tên trường 1','Giá trị trường 1','Tên trường 2','Giá trị trường 2','Tên trường 3','Giá trị trường 3','Tên trường 4','Giá trị trường 4','Tên trường 5','Giá trị trường 5'];
 function readyRows(){return rows.filter(r=>r.code&&!r.skip)}
 function stamp(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')}
-function exportEshop(){
-  if(!catalog.length){toast('Hãy nạp danh mục mới nhất từ eShop trước khi xuất');return}
+async function exportEshop(){
+  if(await syncShared()){alert('Dữ liệu chung vừa có bản mới hơn. Tool đã cập nhật và đánh lại số.\n\nHãy xem lại bảng rồi bấm xuất lần nữa.');return}
+  if(!catalog.length){toast('Chưa có danh sách eShop, hãy kiểm tra mạng rồi mở lại trang');return}
   const list=readyRows();if(!list.length){toast('Chưa có dòng nào đủ loại và ngành');return}
   const br=b=>catalog.find(c=>c.brand&&strip(c.brand)===strip(b))?.brand||b; // viết thương hiệu đúng như trên eShop
   const had=list.filter(r=>r.kv&&kv2es[r.kv]);if(had.length){alert('Các mã KiotViet sau đã có mã eShop, không cấp mã mới:\n'+had.map(r=>r.kv+' = '+kv2es[r.kv]).join('\n')+'\n\nHãy đánh dấu "Bỏ qua" các dòng này rồi xuất lại.');return}
@@ -438,10 +426,11 @@ function exportEshop(){
     for(const c in v){if(v[c]===''||v[c]==null)continue;XLSX.utils.sheet_add_aoa(ws,[[v[c]]],{origin:c+rr})}});
   XLSX.writeFile(wb,`Nhap_khau_hang_hoa_MMK_${stamp()}.xlsx`)}
   else download(fillTpl(list,values),`Nhap_khau_hang_hoa_MMK_${stamp()}.xlsx`);
-  list.forEach(r=>catalog.push({code:r.code,name:r.name,group:r.group,unit:r.unit,brand:r.brand}));
-  list.forEach(r=>{if(r.kv)setPair(r.code,r.kv)});store('mmk_map',map),markDirty();buildIndex();renderCat();refreshAll();
+  store('mmk_issued',(load('mmk_issued')||[]).concat(list.map(r=>({code:r.code,name:r.name,group:r.group,unit:r.unit,brand:r.brand,at:Date.now()}))));
+  list.forEach(r=>{if(r.kv)setPair(r.code,r.kv)});store('mmk_map',map);markDirty();rows=rows.filter(r=>!list.includes(r));refreshAll();setCatalog();
   logIssued(list);rows=rows.filter(r=>!(r.code&&!r.skip));renderRows();
-  toast(`Đã xuất ${list.length} mã. Nhập file vào eShop rồi tải lại danh mục.`);
+  toast(`Đã xuất ${list.length} mã. Hãy nhập file vào eShop ngay và báo người quản lý cập nhật dữ liệu chung.
+=====`);
   if(tplBook){toast('Đã điền vào file mẫu; hãy nạp lại file mẫu gốc cho lần sau');tplBook=null;$('#tplStat').textContent='Đang dùng mẫu nhập khẩu eShop có sẵn trong tool'}
 }
 function logIssued(list){const log=load('mmk_log')||[];const t=new Date().toLocaleString('vi-VN');list.forEach(r=>log.push({'Thời gian':t,'Mã hàng':r.code,'Tên trên HĐĐT':r.name,'Loại':LOAI[r.loai],'Nhóm':r.group,'ĐVT':r.unit,'Giá bán':r.price,'Thuế %':r.tax,'Thương hiệu':r.brand,'Tên gốc':r.raw,'Mã KiotViet':r.kv||'','Nguồn':r.source}));store('mmk_log',log)}
@@ -466,7 +455,7 @@ $('#btnExport').onclick=exportEshop;$('#btnLog').onclick=exportLog;
 $('#units').innerHTML=UNITS.map(u=>`<option value="${u}">`).join('');
 
 /* ================= Tra mã & đối chiếu KiotViet ↔ eShop ================= */
-let es=[],kv=[],esInfo='',kvInfo='',map={};   // map: mã eShop -> [mã KiotViet]
+let es=[],kv=[],esInfo='',kvInfo='',esAt=0,map={};   // map: mã eShop -> [mã KiotViet]
 let esBy={},kvBy={},kv2es={},ixEs=null,ixKv=null,bulkRows=[],doiTab='nomap';
 const money=n=>n===''||n==null?'':Number(n).toLocaleString('vi-VN',{maximumFractionDigits:2});
 const rawNum=x=>typeof x==='number'?x:(/^-?\d+(\.\d+)?$/.test(String(x??'').trim())?+x:(num(x)||0));
@@ -483,7 +472,7 @@ function reindex(){
   ixEs=mkIndex(es);ixKv=mkIndex(kv);F=hasF();
 }
 const slim=l=>l.map(({h,...x})=>x);
-function saveData(){store('mmk_es',{info:esInfo,list:slim(es)});store('mmk_kv',{info:kvInfo,list:slim(kv)});store('mmk_map',map);
+function saveData(){store('mmk_es',{info:esInfo,at:esAt,list:slim(es)});store('mmk_kv',{info:kvInfo,list:slim(kv)});store('mmk_map',map);
   if(!load('mmk_kv')||load('mmk_kv').list.length!==kv.length)toast('Trình duyệt không lưu được danh sách KiotViet; lần mở sau phải nạp lại file')}
 function refreshAll(){reindex();renderChips();renderSearch();if(bulkRows.length)renderBulk();renderDoi()}
 function renderChips(){
@@ -504,20 +493,24 @@ async function loadAny(files){
       const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});const has=(...n)=>locateHeader(a,n);let r;
       if((r=has(/^MA ESHOP$/,/^MA KIOTVIET$/))>=0){loadMap(a,r);kind='bảng ghép mã';break}
       if((r=has(/^MA HANG$/,/^TEN HANG$/,/^GIA VON$/))>=0){loadKv(a,r,f);kind='danh sách KiotViet';fresh=true;break}
-      if((r=has(/^MA HANG HOA$/,/^TEN HANG HOA$/))>=0){loadEs(a,r,f);await loadCatalog(f);kind='danh sách eShop';fresh=true;break}
+      if((r=has(/^MA HANG HOA$/,/^TEN HANG HOA$/))>=0){if(f.lastModified<esAt-60000&&!confirm(`File ${f.name} cũ hơn danh sách eShop đang dùng (${esInfo}).\n\nDùng danh sách cũ có thể cấp trùng số. Vẫn nạp?`)){kind='không';break}
+        loadEs(a,r,f);kind='danh sách eShop';fresh=true;break}
     }
-    done.push(kind?`Đã nạp ${kind}`:`Không nhận ra file ${f.name}`);
+    done.push(kind==='không'?`Bỏ qua ${f.name}`:kind?`Đã nạp ${kind}`:`Không nhận ra file ${f.name}`);
   }catch(er){done.push(`Lỗi đọc ${f.name}: ${er.message}`)}}
   if(fresh)store('mmk_ts',Date.now());
-  refreshAll();saveData();if(fresh)markDirty();toast(done.join(' · '));
+  refreshAll();saveData();setCatalog();if(fresh)markDirty();toast(done.join(' · '));
 }
 const fdate=f=>'file ngày '+new Date(f.lastModified).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function loadKv(a,r,f){const h=a[r],c=re=>findCol(h,[re]),i={code:c(/^MA HANG$/),name:c(/^TEN HANG$/),unit:c(/^DVT$/),price:c(/^GIA BAN$/),cost:c(/^GIA VON$/),stock:c(/^TON KHO$/),brand:c(/^THUONG HIEU$/),type:c(/^LOAI HANG$/)};
   const g=(x,k)=>i[k]<0?'':x[i[k]];
   kv=a.slice(r+1).filter(x=>String(g(x,'code')).trim()).map(x=>({code:String(g(x,'code')).trim().toUpperCase(),name:String(g(x,'name')).trim(),unit:String(g(x,'unit')).trim(),price:rawNum(g(x,'price')),cost:rawNum(g(x,'cost')),stock:rawNum(g(x,'stock')),brand:String(g(x,'brand')).trim(),type:String(g(x,'type')).trim()}));kvInfo=fdate(f)}
-function loadEs(a,r,f){const h=a[r],c=re=>findCol(h,[re]),i={code:c(/^MA HANG HOA$/),name:c(/^TEN HANG HOA$/),unit:c(/^DON VI TINH$/),price:c(/^GIA BAN$/),desc:c(/^MO TA$/)};
+function loadEs(a,r,f){const h=a[r],c=re=>findCol(h,[re]),i={code:c(/^MA HANG HOA$/),name:c(/^TEN HANG HOA$/),unit:c(/^DON VI TINH$/),price:c(/^GIA BAN$/),desc:c(/^MO TA$/),brand:c(/^THUONG HIEU/),gc:c(/^MA NHOM HANG/),gn:c(/^TEN NHOM HANG/),fn:c(/^TEN TRUONG 1$/),fv:c(/^GIA TRI TRUONG 1$/)};
   const g=(x,k)=>i[k]<0?'':x[i[k]];
-  es=a.slice(r+1).filter(x=>String(g(x,'code')).trim()&&String(g(x,'name')).trim()&&!/^(BAT BUOC|KHONG BAT BUOC|NHAP )/.test(strip(g(x,'code')))&&/\d/.test(g(x,'code'))).map(x=>({code:String(g(x,'code')).trim(),name:String(g(x,'name')).trim(),unit:String(g(x,'unit')).trim(),price:rawNum(g(x,'price')),desc:i.desc<0?(esBy[String(g(x,'code')).trim()]?.desc||''):String(g(x,'desc')).trim()}));esInfo=fdate(f)}
+  a.slice(r+1).forEach(x=>{const m=String(g(x,'code')).trim(),q=String(g(x,'gc')).trim(),n=String(g(x,'gn')).trim();if(/^[A-Z]+-[A-Z]+$/.test(q)&&n&&!groups[q])groups[q]=n;
+    /* mã KiotViet ghi trong eShop lúc nhập mới: tự ghép nếu chưa ghép */
+    if(/^MA KIOTVIET$/.test(strip(g(x,'fn')))&&/^[A-Z]+-[A-Z]+-\d+$/.test(m)&&!map[m]){const cs=splitCodes(g(x,'fv')).filter(c=>!Object.values(map).some(l=>l.includes(c)));if(cs.length)map[m]=cs}});
+  es=a.slice(r+1).filter(x=>String(g(x,'code')).trim()&&String(g(x,'name')).trim()&&!/^(BAT BUOC|KHONG BAT BUOC|NHAP )/.test(strip(g(x,'code')))&&/\d/.test(g(x,'code'))).map(x=>({code:String(g(x,'code')).trim(),name:String(g(x,'name')).trim(),unit:String(g(x,'unit')).trim(),price:rawNum(g(x,'price')),desc:i.desc<0?(esBy[String(g(x,'code')).trim()]?.desc||''):String(g(x,'desc')).trim(),brand:i.brand<0?(esBy[String(g(x,'code')).trim()]?.brand||''):String(g(x,'brand')).trim()}));esInfo=fdate(f);esAt=f.lastModified}
 function loadMap(a,r){const im=findCol(a[r],[/^MA ESHOP$/]),ik=findCol(a[r],[/^MA KIOTVIET$/]);const inc={};
   a.slice(r+1).forEach(x=>{const m=String(x[im]||'').trim(),c=splitCodes(x[ik]);if(m&&c.length)inc[m]=c});
   const owner={};for(const m in inc)inc[m].forEach(c=>owner[c]=m);
@@ -646,7 +639,7 @@ function toIssue(codes){
   if(mapThin()){alert('Chưa nạp bảng ghép mã KiotViet – eShop, nên tool chưa biết món nào đã có mã.\n\nHãy nạp file Bang_ghep_ma_KiotViet_eShop.xlsx trước rồi cấp mã, để tránh tạo trùng.');return}const l=codes.filter(c=>kvBy[c]&&!kv2es[c]&&!rows.some(r=>r.kv===c));showView('cap');
   if(!l.length){toast('Các mã này đã nằm trong danh sách cấp mã');return}
   addRows(l.map(c=>{const k=kvBy[c];return{name:k.name,unit:k.unit,price:k.price||'',source:'KiotViet '+c,kv:c}}));
-  if(!catalog.length)toast('Đã đưa sang cấp mã. Hãy nạp danh sách eShop tải trong hôm nay để tool cấp số.')}
+  if(!F.price)toast('Dữ liệu chung không kèm giá bán, hãy điền giá bán trước khi xuất.')}
 
 /* ----- Đối chiếu ----- */
 const DOI={nomap:['eShop chưa ghép KiotViet','Mã có trên eShop nhưng chưa biết là mã nào trên KiotViet. Bấm Ghép nếu đúng là một món.'],
@@ -700,14 +693,18 @@ function applyMap(){const mine=load('mmk_map')||{};
   map=JSON.parse(JSON.stringify(D.map));let extra=0;const own=flatMap(mine);
   for(const c in own)if(base[c]!==own[c]&&!sh[c]&&own[c]!=='VT-KEO-027'){setPair(own[c],c);extra++}
   store('mmk_map',map);store('mmk_ver',D.ver);store('mmk_base',sh);store('mmk_dirty',extra||(load('mmk_ts')||0)>D.ts?1:0)}
+/* tải lại dữ liệu chung; trả về true nếu có bản mới hơn bản đang mở */
+async function syncShared(){const v=D?.ver||0;window.MMK_DATA=null;try{await loadScript('dulieu.js?v='+Date.now())}catch(e){return false}
+  if(!(window.MMK_DATA?.ver>v))return false;D=window.MMK_DATA;const n=kv.length?[es.length,esInfo,Object.keys(map).length].join():'';useData();return n!==[es.length,esInfo,Object.keys(map).length].join()}
 async function boot(){refreshAll();showView('tra');
   try{await loadScript('dulieu.js?v='+Date.now());D=window.MMK_DATA||null}catch(e){D=null}
-  const a=load('mmk_es'),b=load('mmk_kv'),ts=load('mmk_ts')||0;
-  if(D&&D.ts>ts){es=D.es.map(x=>({code:x[0],name:x[1],unit:x[2],desc:x[3]||'',...(x[4]!=null?{price:x[4]}:{})}));kv=D.kv.map(x=>({code:x[0],name:x[1],unit:x[2],...(x[3]!=null?{price:x[3]}:{})}));esInfo=D.esInfo;kvInfo=D.kvInfo}
-  else{if(a){es=a.list;esInfo=a.info}if(b){kv=b.list;kvInfo=b.info}}
-  applyMap();booting=false;refreshAll();renderPub()}
+  booting=false;useData()}
+function useData(){const a=load('mmk_es'),b=load('mmk_kv'),ts=load('mmk_ts')||0;
+  if(D&&D.ts>ts){es=D.es.map(x=>({code:x[0],name:x[1],unit:x[2],desc:x[3]||'',brand:x[5]||'',...(x[4]!=null?{price:x[4]}:{})}));kv=D.kv.map(x=>({code:x[0],name:x[1],unit:x[2],...(x[3]!=null?{price:x[3]}:{})}));esInfo=D.esInfo;esAt=D.esAt||0;groups={...groups,...D.groups};kvInfo=D.kvInfo}
+  else{if(a){es=a.list;esInfo=a.info;esAt=a.at||0}if(b){kv=b.list;kvInfo=b.info}}
+  applyMap();refreshAll();renderPub();setCatalog()}
 function pubText(price){const ver=Date.now(),ts=Math.max(load('mmk_ts')||0,D?.ts||0)||ver;
-  const d={ver,ts,esInfo,kvInfo,es:es.map(e=>{const r=[e.code,e.name,e.unit,e.desc&&e.desc!==e.name?e.desc:''];if(price&&e.price!=null)r.push(e.price);return r}),kv:kv.map(k=>{const r=[k.code,k.name,k.unit];if(price&&k.price!=null)r.push(k.price);return r}),map};
+  const d={ver,ts,esInfo,esAt,kvInfo,groups,es:es.map(e=>{const r=[e.code,e.name,e.unit,e.desc&&e.desc!==e.name?e.desc:'',price&&e.price!=null?e.price:null,e.brand||''];return r}),kv:kv.map(k=>{const r=[k.code,k.name,k.unit];if(price&&k.price!=null)r.push(k.price);return r}),map};
   return{d,t:'/* Du lieu dung chung cua trang tra ma. Khong sua tay. */\nwindow.MMK_DATA='+JSON.stringify(d).replace(/\],\[/g,'],\n[')+';\n'}}
 async function publish(){if(!es.length||!kv.length){alert('Cần có cả danh sách eShop và danh sách KiotViet.');return}
   if(D&&(es.length<D.es.length*.9||kv.length<D.kv.length*.9)&&!confirm(`Danh sách mới ngắn hơn hẳn bản đang dùng chung:\neShop ${D.es.length} → ${es.length} mã\nKiotViet ${D.kv.length} → ${kv.length} mã\n\nCó thể file tải về đang bị lọc. Vẫn tạo file?`))return;
