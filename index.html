@@ -101,14 +101,29 @@ details summary{cursor:pointer;font-weight:600}
   </div>
   <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Cập nhật dữ liệu chung (dành cho người quản lý danh sách)</summary>
     <ol class="hint" style="margin:8px 0;padding-left:20px">
-      <li>Bấm nút cam ở góc trên, chọn cùng lúc file danh sách eShop và file danh sách KiotViet mới tải.</li>
-      <li>Bấm "Tạo file dữ liệu chung", lưu đúng tên <b>dulieu.js</b> (ghi đè file cũ).</li>
-      <li>Tải file đó lên GitHub, vào cùng chỗ với trang này. Khoảng vài phút sau mọi người mở trang sẽ thấy dữ liệu mới.</li>
+      <li>Bấm nút cam ở góc trên, chọn file danh sách eShop mới tải (có thêm file KiotViet thì chọn cùng lúc).</li>
+      <li>Bấm "Cập nhật lên trang chung", xem số mã thêm, sửa, mất rồi bấm "Đưa lên trang chung".</li>
     </ol>
-    <div class="row"><button class="primary" id="btnPub">Tạo file dữ liệu chung</button>
-      <label class="small"><input type="checkbox" id="pubPrice"> Kèm giá bán (ai có link cũng xem được)</label>
-      <button id="btnMap">Tải bảng ghép mã về máy</button><span id="pubStat"></span></div>
-    <p class="hint">File dữ liệu chung chỉ có mã, tên, mô tả, đơn vị tính, cặp ghép mã và danh sách kho; không có giá vốn, tồn kho.</p>
+    <div class="row"><button class="primary" id="btnGh" disabled>Cập nhật lên trang chung</button>
+      <label class="small"><input type="checkbox" id="pubPrice"> Kèm giá bán (ai có link cũng xem được)</label><span id="pubStat"></span></div>
+    <div id="ghOut" aria-live="polite"></div>
+    <p class="hint">Dữ liệu đưa lên chỉ có mã, tên, mô tả, thương hiệu, đơn vị tính, cặp ghép mã, nhóm hàng và danh sách kho; không có giá vốn, tồn kho.</p>
+    <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Mã truy cập GitHub <span id="ghState"></span></summary>
+      <p class="hint" style="margin:8px 0">Chỉ làm một lần trên máy của người quản lý. Mã được lưu trong trình duyệt của máy này, không nằm trong trang và không gửi đi đâu ngoài GitHub. Không dán mã trên máy dùng chung, không gửi mã cho người khác.</p>
+      <ol class="hint" style="margin:8px 0;padding-left:20px">
+        <li>Đăng nhập GitHub bằng tài khoản ketoanmmkauto, mở <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">trang tạo mã</a>.</li>
+        <li>Token name: đặt tên dễ nhớ. Expiration: chọn thời hạn.</li>
+        <li>Repository access: chọn <b>Only select repositories</b>, rồi chọn <b>cap-ma</b>.</li>
+        <li>Permissions: thêm quyền <b>Contents</b>, đặt là <b>Read and write</b>. Không thêm quyền nào khác.</li>
+        <li>Bấm Generate token, chép mã (bắt đầu bằng github_pat_) và dán vào ô dưới.</li>
+      </ol>
+      <div class="row"><input id="ghKey" type="password" autocomplete="new-password" spellcheck="false" aria-label="Mã truy cập GitHub" placeholder="Dán mã truy cập" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;min-width:280px">
+        <button id="btnGhSave">Lưu mã trên máy này</button><button id="btnGhDel" hidden>Xóa mã khỏi máy này</button></div>
+    </details>
+    <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Cách tải tay và bảng ghép mã</summary>
+      <p class="hint" style="margin:8px 0">Dùng khi nút cập nhật gặp lỗi: tạo file, lưu đúng tên <b>dulieu.js</b>, rồi tải lên GitHub vào cùng chỗ với trang này.</p>
+      <div class="row"><button id="btnPub">Tạo file dữ liệu chung</button><button id="btnMap">Tải bảng ghép mã về máy</button></div>
+    </details>
   </details>
 </div>
 
@@ -748,7 +763,7 @@ async function syncShared(){const v=D?.ver||0;window.MMK_DATA=null;try{await loa
   if(!(window.MMK_DATA?.ver>v))return false;D=window.MMK_DATA;const n=kv.length?[es.length,esInfo,Object.keys(map).length].join():'';useData();return n!==[es.length,esInfo,Object.keys(map).length].join()}
 async function boot(){refreshAll();showView('tra');
   try{await loadScript('dulieu.js?v='+Date.now());D=window.MMK_DATA||null}catch(e){D=null}
-  booting=false;useData()}
+  booting=false;if(D)$('#pubPrice').checked=hasP(D);useData()}
 function useData(){const a=load('mmk_es'),b=load('mmk_kv'),ts=load('mmk_ts')||0;
   if(D&&D.ts>ts){es=D.es.map(x=>({code:x[0],name:x[1],unit:x[2],desc:x[3]||'',brand:x[5]||'',...(x[4]!=null?{price:x[4]}:{})}));kv=D.kv.map(x=>({code:x[0],name:x[1],unit:x[2],...(x[3]!=null?{price:x[3]}:{})}));esInfo=D.esInfo;esAt=D.esAt||0;groups={...groups,...D.groups};kvInfo=D.kvInfo}
   else{if(a){es=a.list;esInfo=a.info;esAt=a.at||0}if(b){kv=b.list;kvInfo=b.info}}
@@ -763,6 +778,72 @@ async function publish(){if(!es.length||!kv.length){alert('Cần có cả danh s
   else download(t,'dulieu.js','text/javascript');
   D=d;store('mmk_ver',d.ver);store('mmk_base',flatMap(map));store('mmk_dirty',0);renderPub();toast('Đã tạo dulieu.js. Hãy tải file này lên GitHub để mọi người thấy dữ liệu mới.')}
 $('#btnPub').onclick=publish;
+/* ----- Đưa dữ liệu chung thẳng lên GitHub. Mã truy cập do người quản lý tự dán, chỉ lưu trong trình duyệt của máy đó. ----- */
+const GH={api:'https://api.github.com/repos/ketoanmmkauto/cap-ma',file:'dulieu.js',page:'https://ketoanmmkauto.github.io/cap-ma/'};
+let ghNext=null;
+const hasP=l=>l.es.some(x=>x[4]!=null)||l.kv.some(x=>x[3]!=null);
+const ghTok=()=>load('mmk_gh')||'';
+async function ghCall(path,opt={}){let r;
+  try{r=await fetch(GH.api+path,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+(opt.tok||ghTok()),...(opt.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw new Error('Không kết nối được GitHub. Hãy kiểm tra mạng rồi bấm lại.')}
+  if(r.ok)return r.json();
+  throw new Error(r.status===401?'Mã truy cập sai hoặc đã hết hạn. Hãy tạo mã mới trên GitHub rồi dán lại.'
+    :r.status===409||r.status===422?'Dữ liệu trên trang chung vừa được người khác cập nhật. Hãy bấm "Cập nhật lên trang chung" lại từ đầu.'
+    :r.status===429||(r.status===403&&r.headers.get('x-ratelimit-remaining')==='0')?'GitHub đang giới hạn số lần gọi. Hãy đợi ít phút rồi thử lại.'
+    :r.status===403||r.status===404?'Mã truy cập chưa có quyền ghi vào trang cap-ma. Khi tạo mã, hãy chọn đúng trang cap-ma và quyền Contents: Read and write.'
+    :`GitHub báo lỗi ${r.status}. Hãy thử lại sau ít phút.`)}
+const ghDec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function ghEnc(t){const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)}
+async function ghRead(){const j=await ghCall(`/contents/${GH.file}?ref=main`);let c=j.content;if(!c)c=(await ghCall('/git/blobs/'+j.sha)).content;
+  const t=ghDec(c),a=t.indexOf('window.MMK_DATA=');let d;try{d=JSON.parse(t.slice(a+16).trim().replace(/;$/,''))}catch(e){}
+  if(a<0||!d?.es||!d?.kv||!d?.map)throw new Error('Không đọc được dữ liệu đang có trên trang chung nên chưa ghi gì. Hãy dùng cách tải tay.');
+  return{sha:j.sha,d}}
+function ghDiff(o,n){const by=l=>Object.fromEntries(l.map(x=>[x[0],x])),cmp=(a,b)=>{const A=by(a),B=by(b);return{add:b.filter(x=>!A[x[0]]),del:a.filter(x=>!B[x[0]]),chg:b.filter(x=>A[x[0]]&&JSON.stringify(A[x[0]])!==JSON.stringify(x)).map(x=>[x,A[x[0]]])}};
+  const a=flatMap(o.map),b=flatMap(n.map);
+  return{es:cmp(o.es,n.es),kv:cmp(o.kv,n.kv),pAdd:Object.keys(b).filter(c=>a[c]!==b[c]),pDel:Object.keys(a).filter(c=>!b[c]),a,b}}
+const ghMsg=(t,k='')=>{$('#ghOut').innerHTML=t?`<div class="badge ${k}" style="white-space:normal;display:block;width:fit-content">${esc(t)}</div>`:''};
+function ghShow(){const t=!!ghTok();$('#btnGh').disabled=!t;$('#ghState').textContent=t?'Máy này đã có mã truy cập':'Chưa có mã truy cập, chưa dùng được nút cập nhật';$('#ghState').className='badge '+(t?'ok':'warn');$('#ghState').style.display='inline-block';$('#btnGhDel').hidden=!t}
+async function ghPreview(){
+  ghNext=null;if(!es.length||!kv.length){alert('Cần có cả danh sách eShop và danh sách KiotViet.');return}
+  $('#btnGh').disabled=true;ghMsg('Đang so với dữ liệu trên trang chung…');
+  try{const r=await ghRead();let merged=false;
+    if(r.d.ver>Math.max(load('mmk_ver')||0,D?.ver||0)){D=r.d;useData();merged=true}
+    const {t}=pubText($('#pubPrice').checked),d=JSON.parse(t.slice(t.indexOf('window.MMK_DATA=')+16).trim().replace(/;$/,'')),f=ghDiff(r.d,d);
+    const warn=[];
+    if(merged)warn.push('Có người vừa cập nhật trang chung. Công cụ đã lấy bản mới đó về và gộp với phần ghép mã thêm trên máy này; nếu bạn vừa bỏ ghép mã nào thì hãy kiểm tra lại.');
+    if((r.d.esAt||0)>d.esAt+60000)warn.push(`Danh sách eShop trên trang chung (${r.d.esInfo}) mới hơn danh sách trên máy này (${d.esInfo}). Nên nạp file eShop mới nhất trước.`);
+    if(d.es.length<r.d.es.length*.9||d.kv.length<r.d.kv.length*.9)warn.push(`Danh sách ngắn hơn hẳn bản đang dùng: eShop ${r.d.es.length} → ${d.es.length} mã, KiotViet ${r.d.kv.length} → ${d.kv.length} mã. Có thể file tải về đang bị lọc.`);
+    if(hasP(d))warn.push('Lần này có kèm giá bán. Ai có link cũng xem được.');else if(hasP(r.d))warn.push('Trang chung đang có giá bán, lần này không kèm nên giá bán sẽ bị gỡ xuống.');
+    const row=(n,x)=>`<tr><td>${n}</td><td class="n">${x.add.length}</td><td class="n">${x.chg.length}</td><td class="n">${x.del.length}</td></tr>`;
+    const lst=(t,l,g)=>l.length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">${t} (${l.length})</summary><div class="small" style="max-height:220px;overflow:auto;padding:4px 14px">${l.slice(0,300).map(g).join('')}${l.length>300?`<div>… và ${l.length-300} dòng nữa</div>`:''}</div></details>`:'';
+    const one=x=>`<div><b>${esc(x[0])}</b> ${esc(x[1])}</div>`,two=([n,o])=>`<div><b>${esc(n[0])}</b> ${o[1]!==n[1]?`${esc(o[1])} → ${esc(n[1])}`:esc(n[1])}${o[2]!==n[2]?` · ĐVT ${esc(o[2])} → ${esc(n[2])}`:''}${o[4]!==n[4]&&n[4]!=null&&o[4]!=null?` · giá bán ${money(o[4])} → ${money(n[4])}`:''}</div>`;
+    const same=![f.es,f.kv].some(x=>x.add.length+x.chg.length+x.del.length)&&!f.pAdd.length&&!f.pDel.length;
+    ghNext={sha:r.sha,t,d};
+    $('#ghOut').innerHTML=`<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px"><b>Kiểm tra trước khi cập nhật</b>
+      <div class="small">eShop: ${esc(d.esInfo)} · KiotViet: ${esc(d.kvInfo)}</div>
+      ${warn.map(x=>`<div class="badge warn">${esc(x)}</div>`).join('')}
+      ${same?'<p class="small">Mã, tên, đơn vị tính và bảng ghép giống hệt trang chung.</p>':`<table class="t2" style="min-width:0;max-width:520px;margin-top:8px"><thead><tr><th>Danh sách</th><th>Thêm</th><th>Sửa</th><th>Mất</th></tr></thead><tbody>${row('Mã eShop',f.es)}${row('Mã KiotViet',f.kv)}<tr><td>Cặp ghép mã</td><td class="n">${f.pAdd.filter(c=>!f.a[c]).length}</td><td class="n">${f.pAdd.filter(c=>f.a[c]).length}</td><td class="n">${f.pDel.length}</td></tr></tbody></table>`}
+      ${lst('Mã eShop thêm',f.es.add,one)}${lst('Mã eShop sửa',f.es.chg,two)}${lst('Mã eShop mất',f.es.del,one)}${lst('Mã KiotViet mất',f.kv.del,one)}${lst('Cặp ghép thêm hoặc sửa',f.pAdd,c=>`<div>${esc(c)} → <b>${esc(f.b[c])}</b>${f.a[c]?` (trước là ${esc(f.a[c])})`:''}</div>`)}${lst('Cặp ghép mất',f.pDel,c=>`<div>${esc(c)} → ${esc(f.a[c])}</div>`)}
+      <div class="row" style="margin-top:10px"><button class="primary" id="btnGhOk">Đưa lên trang chung</button><button id="btnGhNo">Thôi</button></div></div>`;
+    $('#btnGhOk').onclick=ghPush;$('#btnGhNo').onclick=()=>{ghNext=null;ghMsg('')};
+  }catch(e){ghMsg(e.message,'warn')}finally{ghShow()}}
+async function ghPush(){const n=ghNext;if(!n)return;ghNext=null;$('#btnGh').disabled=true;ghMsg('Đang đưa lên GitHub…');
+  try{await ghCall('/contents/'+GH.file,{method:'PUT',body:JSON.stringify({message:'Cap nhat du lieu chung '+new Date(n.d.ver).toLocaleString('vi-VN'),content:ghEnc(n.t),sha:n.sha,branch:'main'})});
+    const pick=x=>JSON.stringify([x.es,x.kv,x.map]),keep=pick(JSON.parse(JSON.stringify(pubText($('#pubPrice').checked).d)))!==pick(n.d);
+    D=n.d;store('mmk_ver',n.d.ver);store('mmk_base',flatMap(n.d.map));store('mmk_dirty',keep?1:0);renderPub();ghShow();ghWait(n.d.ver)
+  }catch(e){ghMsg(e.message+' Trang chung chưa thay đổi.','warn');ghShow()}}
+/* chờ tới khi trang công khai thật sự có bản mới rồi mới báo xong */
+async function ghWait(ver){ghMsg('GitHub đã nhận dữ liệu. Đang chờ trang chung đổi sang bản mới (thường 1–3 phút), bạn có thể làm việc khác…','ok');
+  for(let i=0;i<(window.GH_TRY||36);i++){await new Promise(r=>setTimeout(r,window.GH_MS||10000));if(D?.ver!==ver)return;
+    try{const t=await(await fetch(GH.page+GH.file+'?v='+Date.now(),{cache:'no-store'})).text();if(t.includes(`"ver":${ver},`)){if(!ghNext)ghMsg('Xong. Trang chung đã có dữ liệu mới, mọi người mở lại trang là thấy.','ok');return}}catch(e){}}
+  if(!ghNext)ghMsg('GitHub đã nhận dữ liệu nhưng trang chung chưa đổi sau 6 phút. Hãy mở lại trang sau ít phút để kiểm tra; không cần đưa lên lại.','warn')}
+async function ghSave(){const i=$('#ghKey'),k=i.value.trim();if(!k)return;
+  if(!/^github_pat_\w{20,}$/.test(k)){ghMsg(/^ghp_/.test(k)?'Đây là loại mã cũ, mở quyền vào mọi kho trên GitHub nên công cụ không nhận. Hãy tạo loại Fine-grained token.':'Mã không đúng dạng. Mã cần bắt đầu bằng github_pat_','warn');return}
+  $('#btnGhSave').disabled=true;ghMsg('Đang kiểm tra mã…');
+  try{await ghCall('',{tok:k});store('mmk_gh',k);i.value='';ghMsg(ghTok()===k?'Đã lưu mã trên máy này. Quyền ghi sẽ được kiểm tra ở lần cập nhật đầu tiên.':'Trình duyệt không cho lưu mã. Hãy tắt chế độ ẩn danh rồi thử lại.',ghTok()===k?'ok':'warn')}catch(e){ghMsg(e.message,'warn')}
+  $('#btnGhSave').disabled=false;ghShow()}
+$('#btnGh').onclick=ghPreview;$('#btnGhSave').onclick=ghSave;
+$('#btnGhDel').onclick=()=>{if(confirm('Xóa mã truy cập khỏi máy này?')){localStorage.removeItem('mmk_gh');ghNext=null;ghMsg('Đã xóa mã khỏi máy này. Nếu nghi mã bị lộ, hãy xóa cả trên GitHub.','ok');ghShow()}};
+ghShow();
 /* ================= Phiếu nhập kho eShop: từ phiếu KiotViet hoặc hóa đơn nhà cung cấp ================= */
 const MST_MMK='0316271743';
 const KHO0=[{cn:'Bình Thạnh (CN2)',ma:'KHH-CN2',ten:'Kho hàng hóa'},{cn:'Bình Thạnh (CN2)',ma:'KVT-CN2',ten:'Kho vật tư'}];
